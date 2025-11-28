@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Sales & Inventory Management — Advanced Pricing</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+        :root{--max:1200px;--accent:#0b76ef;--muted:#6b7280;--card:#f6f7f8;--panel:#eef1f3;--profit:#10b981;--loss:#ef4444}
+        body{font-family:Segoe UI,Roboto,Arial,sans-serif;margin:16px;background:linear-gradient(180deg,#eef1f3 0%, #e6e9ec 100%);color:#111}
+        .container{max-width:var(--max);margin:0 auto;padding:18px;background:linear-gradient(180deg,var(--card),#ffffff 60%);border-radius:8px;box-shadow:0 4px 10px rgba(30,40,50,.06)}
+        h1{margin:0 0 12px;font-size:20px;color:#24303a}
+        .grid{display:flex;gap:18px;flex-wrap:wrap}
+        .card{flex:1 1 300px;padding:12px;border-radius:6px;background:var(--panel);border:1px solid rgba(30,40,50,.06)}
+        .form-row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+        label{min-width:100px;font-size:13px;color:var(--muted);font-weight:500}
+        select,input[type=number],input[type=text],input[type=password],input[type=email]{flex:1;padding:8px;border:1px solid #d7dbe6;border-radius:4px;background:#fff}
+        button{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:4px;cursor:pointer;font-size:13px}
+        button.ghost{background:#ffffff;color:var(--accent);border:1px solid #d6e8ff}
+        button.danger{background:var(--loss)}
+        table{width:100%;border-collapse:collapse;margin-top:8px;background:#fff;font-size:12px}
+        th,td{padding:8px;border:1px solid #e6e9ef;text-align:left}
+        th{background:#f3f5f7;color:#333;font-weight:600}
+        .right{text-align:right}
+        .small{font-size:11px;padding:4px 8px}
+        .actions button{margin-right:4px}
+        .summary{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px}
+        .summary .item{background:#fbfcfd;border:1px solid #e9eef2;padding:8px;border-radius:6px;min-width:140px}
+        .summary .label{color:var(--muted);font-size:11px}
+        .summary .value{font-weight:600;font-size:14px;color:#111}
+        .tx-log{max-height:250px;overflow:auto}
+        .subtle{color:#65707a;font-size:12px;margin-top:8px}
+        .profit{color:var(--profit);font-weight:600}
+        .loss{color:var(--loss);font-weight:600}
+        input[type=file]{display:none}
+        .search-container{position:relative}
+        .dropdown-list{position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #d7dbe6;border-top:none;max-height:150px;overflow-y:auto;z-index:10;display:none}
+        .dropdown-list.active{display:block}
+        .dropdown-item{padding:8px;cursor:pointer;border-bottom:1px solid #f0f0f0}
+        .dropdown-item:hover{background:#f3f5f7}
+        .modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:100;justify-content:center;align-items:center}
+        .modal-overlay.active{display:flex}
+        .modal{background:#fff;padding:24px;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.2);max-width:400px;width:90%}
+        .modal h2{margin:0 0 16px;color:#24303a}
+        .modal .form-row{flex-direction:column;align-items:flex-start}
+        .modal label{min-width:auto;margin-bottom:4px}
+        .error{color:var(--loss);font-size:12px;margin-top:4px}
+        .user-badge{background:#e8f1ff;color:var(--accent);padding:6px 12px;border-radius:4px;font-size:12px;font-weight:600}
+        /* low stock styles */
+        #lowStockAlert{margin-bottom:12px}
+        .low-stock-box{background:#fff7f6;border:1px solid #ffd6d6;padding:10px;border-radius:6px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#7a1f1f}
+        .low-stock-items{flex:1}
+        .low-stock-dismiss{background:transparent;border:1px solid #ffd6d6;color:#7a1f1f;padding:6px 10px;border-radius:4px;cursor:pointer}
+    </style>
+</head>
+<body>
+    <!-- LOGIN MODAL -->
+    <div id="passwordModal" class="modal-overlay active">
+        <div class="modal">
+            <h2>🔐 POS Login</h2>
+            <div class="form-row">
+                <label for="loginEmail">Email</label>
+                <input id="loginEmail" type="email" placeholder="Enter email" />
+            </div>
+            <div class="form-row">
+                <label for="loginUsername">Username</label>
+                <input id="loginUsername" type="text" placeholder="Enter username" />
+            </div>
+            <div class="form-row">
+                <label for="loginPassword">Password</label>
+                <div style="display:flex;gap:8px;align-items:center;width:100%">
+                    <input id="loginPassword" type="password" placeholder="Enter password" style="flex:1" />
+                    <button id="toggleLoginPassword" class="ghost" style="padding:6px 10px;min-width:auto;width:auto" title="Show/Hide">👁️</button>
+                </div>
+            </div>
+            <div id="loginError" class="error"></div>
+            <div style="display:flex;gap:8px;margin-top:16px">
+                <button id="loginBtn">Login</button>
+                <button id="registerBtn" class="ghost">Register</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REGISTER MODAL -->
+    <div id="registerModal" class="modal-overlay">
+        <div class="modal">
+            <h2>📝 Create Account</h2>
+            <div class="form-row">
+                <label for="regEmail">Email</label>
+                <input id="regEmail" type="email" placeholder="Enter email" />
+            </div>
+            <div class="form-row">
+                <label for="regUsername">Username</label>
+                <input id="regUsername" type="text" placeholder="Enter username" />
+            </div>
+            <div class="form-row">
+                <label for="regPassword">Password</label>
+                <div style="display:flex;gap:8px;align-items:center;width:100%">
+                    <input id="regPassword" type="password" placeholder="Min 4 chars" style="flex:1" />
+                    <button id="toggleRegPassword" class="ghost" style="padding:6px 10px;min-width:auto;width:auto" title="Show/Hide">👁️</button>
+                </div>
+            </div>
+            <div class="form-row">
+                <label for="regConfirmPassword">Confirm Password</label>
+                <div style="display:flex;gap:8px;align-items:center;width:100%">
+                    <input id="regConfirmPassword" type="password" placeholder="Confirm" style="flex:1" />
+                    <button id="toggleConfirmPassword" class="ghost" style="padding:6px 10px;min-width:auto;width:auto" title="Show/Hide">👁️</button>
+                </div>
+            </div>
+            <div id="registerError" class="error"></div>
+            <div style="display:flex;gap:8px;margin-top:16px">
+                <button id="createAccountBtn">Create Account</button>
+                <button id="backToLoginBtn" class="ghost">Back</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainContent" style="display:none">
+        <div class="container" role="main">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+                <h1>POS — Sales & Inventory</h1>
+                <div style="display:flex;gap:12px;align-items:center">
+                    <span class="user-badge" id="currentUser">👤 User</span>
+                    <button id="logoutBtn" class="ghost">Logout</button>
+                </div>
+            </div>
+
+            <!-- Low stock alert placeholder -->
+            <div id="lowStockAlert" role="status" aria-live="polite"></div>
+
+            <div class="grid">
+                <!-- RECORD SALE -->
+                <div class="card">
+                    <h3>Record Sale</h3>
+                    <div class="form-row">
+                        <label for="productSearch">Product</label>
+                        <div class="search-container">
+                            <input id="productSearch" type="text" placeholder="Search..." />
+                            <div id="productDropdown" class="dropdown-list"></div>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <label for="quantity">Quantity</label>
+                        <input id="quantity" type="number" min="1" step="1" placeholder="1" />
+                    </div>
+                    <div class="form-row">
+                        <label for="salePrice">Sale Price</label>
+                        <input id="salePrice" type="number" min="0" step="0.01" placeholder="0.00" />
+                    </div>
+                    <div class="form-row">
+                        <label for="paymentMethod">Payment</label>
+                        <select id="paymentMethod">
+                            <option value="cash">Cash</option>
+                            <option value="mpesa">Mpesa</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;gap:8px;margin-top:8px">
+                        <button id="recordBtn">Record Sale</button>
+                        <button id="clearForm" class="ghost">Clear</button>
+                    </div>
+                    <div class="subtle">Profit = (Sale Price - Buying) × Qty</div>
+                </div>
+
+                <!-- MANAGE PRODUCTS -->
+                <div class="card">
+                    <h3>Add/Manage Products</h3>
+                    <div class="form-row">
+                        <label for="newName">Name</label>
+                        <input id="newName" type="text" placeholder="Product name" />
+                    </div>
+                    <div class="form-row">
+                        <label for="newStock">Stock</label>
+                        <input id="newStock" type="number" min="0" step="1" value="0" />
+                    </div>
+                    <div class="form-row">
+                        <label for="newBuyPrice">Buying Price</label>
+                        <input id="newBuyPrice" type="number" min="0" step="0.01" value="0.00" />
+                    </div>
+                    <div class="form-row">
+                        <label for="newLastPrice">Last Price</label>
+                        <input id="newLastPrice" type="number" min="0" step="0.01" value="0.00" />
+                    </div>
+                    <div class="form-row">
+                        <label for="newPrice">Selling Price</label>
+                        <input id="newPrice" type="number" min="0" step="0.01" value="0.00" />
+                    </div>
+                    <div style="display:flex;gap:8px">
+                        <button id="addProduct">Add Product</button>
+                        <button id="resetDay" class="ghost">Reset Day</button>
+                    </div>
+
+                    <h4 style="margin-top:12px">Current Inventory</h4>
+                    <table id="inventoryTable">
+                        <thead>
+                            <tr><th>Product</th><th class="right">Stock</th><th class="right">Buy</th><th class="right">Last</th><th class="right">Sell</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <!-- SALES SUMMARY -->
+                <div class="card">
+                    <h3>Today's Summary</h3>
+                    <div class="summary">
+                        <div class="item">
+                            <div class="label">Cash Sales</div>
+                            <div class="value" id="cashTotal">KES 0</div>
+                        </div>
+                        <div class="item">
+                            <div class="label">Mpesa Sales</div>
+                            <div class="value" id="mpesaTotal">KES 0</div>
+                        </div>
+                        <div class="item">
+                            <div class="label">Total Revenue</div>
+                            <div class="value" id="totalSales">KES 0</div>
+                        </div>
+                        <div class="item">
+                            <div class="label">Total Cost</div>
+                            <div class="value" id="totalCost">KES 0</div>
+                        </div>
+                        <div class="item">
+                            <div class="label">Gross Profit</div>
+                            <div class="value profit" id="totalProfit">KES 0</div>
+                        </div>
+                        <div class="item">
+                            <div class="label">Profit Margin</div>
+                            <div class="value" id="marginPercent">0%</div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+                        <button id="exportCsv" class="ghost">Download CSV</button>
+                        <button id="copyCsv" class="ghost">Copy CSV</button>
+                        <input id="importInventoryFile" type="file" accept=".csv" />
+                        <button id="importInventory" class="ghost">Import CSV</button>
+                        <button id="downloadReceipt" class="ghost">Receipt</button>
+                    </div>
+
+                    <h4 style="margin-top:12px">Transaction Log</h4>
+                    <div class="tx-log">
+                        <table id="txTable">
+                            <thead><tr><th>Time</th><th>Product</th><th class="right">Qty</th><th class="right">Price</th><th class="right">Revenue</th><th class="right">Cost</th><th class="right">Profit</th><th>Payment</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const LS_KEYS = {INV: 'pos_inventory', SALES: 'pos_sales', TX: 'pos_transactions', USERS: 'pos_users', CURRENT: 'pos_current_user'};
+        const DEFAULT_INV = [
+            { id: 1, name: "Product A", stock: 50, buyPrice: 60.00, lastPrice: 95.00, price: 100.00 },
+            { id: 2, name: "Product B", stock: 30, buyPrice: 120.00, lastPrice: 190.00, price: 200.00 },
+            { id: 3, name: "Product C", stock: 20, buyPrice: 100.00, lastPrice: 140.00, price: 150.00 }
+        ];
+
+        const $ = id => document.getElementById(id);
+        const fmt = v => Number(v).toLocaleString(undefined, {style:'currency',currency:'KES',minimumFractionDigits:2});
+        const money = v => Math.round(Number(v)*100)/100;
+
+        let inventory = loadJSON(LS_KEYS.INV) || DEFAULT_INV;
+        let dailySales = loadJSON(LS_KEYS.SALES) || {cash:0, mpesa:0, total:0, totalCost:0, totalProfit:0};
+        let transactions = loadJSON(LS_KEYS.TX) || [];
+        let users = loadJSON(LS_KEYS.USERS) || {};
+        let currentUser = loadJSON(LS_KEYS.CURRENT) || null;
+        let selectedProductId = null;
+
+        function saveState() {
+            localStorage.setItem(LS_KEYS.INV, JSON.stringify(inventory));
+            localStorage.setItem(LS_KEYS.SALES, JSON.stringify(dailySales));
+            localStorage.setItem(LS_KEYS.TX, JSON.stringify(transactions));
+            localStorage.setItem(LS_KEYS.USERS, JSON.stringify(users));
+            // update low-stock alert whenever state changes
+            try { checkLowStock(); } catch (e) { /* noop */ }
+        }
+
+        function loadJSON(key){
+            try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+            catch(e){ console.error('loadJSON',e); return null; }
+        }
+
+        // Low-stock notification
+        // threshold configurable here
+        const LOW_STOCK_THRESHOLD = 5;
+        function checkLowStock(){
+            const el = $('lowStockAlert');
+            if (!el) return;
+            const low = inventory.filter(i => Number(i.stock) < LOW_STOCK_THRESHOLD);
+            if (low.length === 0) {
+                el.innerHTML = '';
+                return;
+            }
+            const items = low.map(i => `${i.name} (${i.stock})`).join(', ');
+            el.innerHTML = `
+                <div class="low-stock-box">
+                    <div style="display:flex;gap:10px;align-items:center">
+                        <div style="font-weight:700">⚠️ Low stock</div>
+                        <div class="low-stock-items">${items}</div>
+                    </div>
+                    <div>
+                        <button id="dismissLowStock" class="low-stock-dismiss" aria-label="Dismiss low stock alert">Dismiss</button>
+                    </div>
+                </div>
+            `;
+            const btn = $('dismissLowStock');
+            if (btn) btn.addEventListener('click', () => { el.innerHTML = ''; });
+        }
+
+        // PASSWORD TOGGLE
+        function togglePasswordVisibility(inputId){
+            const input = $(inputId);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        // LOGIN FUNCTIONS
+        function handleLogin(){
+            const email = $('loginEmail').value.trim();
+            const username = $('loginUsername').value.trim();
+            const password = $('loginPassword').value;
+            const errorDiv = $('loginError');
+            errorDiv.textContent = '';
+
+            if (!email || !username || !password) {
+                errorDiv.textContent = 'All fields required';
+                return;
+            }
+
+            const userRecord = Object.keys(users).find(key => {
+                const user = users[key];
+                return (user.email.toLowerCase() === email.toLowerCase() || user.username === username);
+            });
+
+            if (!userRecord) {
+                errorDiv.textContent = 'User not found';
+                return;
+            }
+
+            const storedHash = users[userRecord].passwordHash;
+            const inputHash = btoa(password);
+
+            if (storedHash !== inputHash) {
+                errorDiv.textContent = 'Incorrect password';
+                return;
+            }
+
+            currentUser = username;
+            localStorage.setItem(LS_KEYS.CURRENT, JSON.stringify(currentUser));
+            $('passwordModal').classList.remove('active');
+            $('mainContent').style.display = 'block';
+            $('currentUser').textContent = `👤 ${username}`;
+            $('loginEmail').value = '';
+            $('loginUsername').value = '';
+            $('loginPassword').value = '';
+            initialize();
+        }
+
+        function showRegisterModal(){
+            $('passwordModal').classList.remove('active');
+            $('registerModal').classList.add('active');
+        }
+
+        function backToLogin(){
+            $('registerModal').classList.remove('active');
+            $('passwordModal').classList.add('active');
+            $('loginError').textContent = '';
+            $('registerError').textContent = '';
+            $('regEmail').value = '';
+            $('regUsername').value = '';
+            $('regPassword').value = '';
+            $('regConfirmPassword').value = '';
+        }
+
+        function handleRegister(){
+            const email = $('regEmail').value.trim();
+            const username = $('regUsername').value.trim();
+            const password = $('regPassword').value;
+            const confirmPassword = $('regConfirmPassword').value;
+            const errorDiv = $('registerError');
+            errorDiv.textContent = '';
+
+            if (!email || !username || !password || !confirmPassword) {
+                errorDiv.textContent = 'All fields required';
+                return;
+            }
+
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                errorDiv.textContent = 'Invalid email format';
+                return;
+            }
+
+            if (password.length < 4) {
+                errorDiv.textContent = 'Password min 4 chars';
+                return;
+            }
+
+            if (password !== confirmPassword) {
+                errorDiv.textContent = 'Passwords do not match';
+                return;
+            }
+
+            const emailExists = Object.keys(users).some(key => users[key].email.toLowerCase() === email.toLowerCase());
+            const usernameExists = Object.keys(users).some(key => users[key].username === username);
+
+            if (emailExists) {
+                errorDiv.textContent = 'Email already registered';
+                return;
+            }
+
+            if (usernameExists) {
+                errorDiv.textContent = 'Username taken';
+                return;
+            }
+
+            const userId = `user_${Date.now()}`;
+            users[userId] = {
+                email: email,
+                username: username,
+                passwordHash: btoa(password)
+            };
+
+            saveState();
+            alert(`Account created! Login now.`);
+            backToLogin();
+        }
+
+        function handleLogout(){
+            if (confirm('Logout?')) {
+                currentUser = null;
+                localStorage.removeItem(LS_KEYS.CURRENT);
+                $('mainContent').style.display = 'none';
+                $('passwordModal').classList.add('active');
+                $('loginEmail').value = '';
+                $('loginUsername').value = '';
+                $('loginPassword').value = '';
+            }
+        }
+
+        // PRODUCT FUNCTIONS
+        function renderProductDropdown(){
+            const dropdown = $('productDropdown');
+            dropdown.innerHTML = '';
+            inventory.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'dropdown-item';
+                div.textContent = `${item.name} — ${fmt(item.price)}`;
+                div.onclick = () => selectProduct(item.id);
+                dropdown.appendChild(div);
+            });
+        }
+
+        function selectProduct(id){
+            selectedProductId = id;
+            const product = inventory.find(p => p.id === id);
+            if (product) {
+                $('productSearch').value = product.name;
+                $('salePrice').value = product.price.toFixed(2);
+                $('productDropdown').classList.remove('active');
+            }
+        }
+
+        function filterProducts(query){
+            const dropdown = $('productDropdown');
+            dropdown.innerHTML = '';
+            const filtered = inventory.filter(p => 
+                p.name.toLowerCase().includes(query.toLowerCase())
+            );
+            if (filtered.length === 0) {
+                const div = document.createElement('div');
+                div.className = 'dropdown-item';
+                div.textContent = 'No products';
+                dropdown.appendChild(div);
+            } else {
+                filtered.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'dropdown-item';
+                    div.textContent = `${item.name} — ${fmt(item.price)}`;
+                    div.onclick = () => selectProduct(item.id);
+                    dropdown.appendChild(div);
+                });
+            }
+            dropdown.classList.add('active');
+        }
+
+        function initialize(){
+            renderInventory();
+            updateSalesDisplay();
+            renderTransactions();
+            renderProductDropdown();
+            checkLowStock();
+        }
+
+        function renderInventory(){
+            const tbody = document.querySelector('#inventoryTable tbody');
+            tbody.innerHTML = '';
+            inventory.forEach(item => {
+                const row = tbody.insertRow();
+                row.insertCell().textContent = item.name;
+                const cStock = row.insertCell(); cStock.className = 'right'; cStock.textContent = item.stock;
+                const cBuy = row.insertCell(); cBuy.className = 'right'; cBuy.textContent = fmt(item.buyPrice);
+                const cLast = row.insertCell(); cLast.className = 'right'; cLast.textContent = fmt(item.lastPrice);
+                const cSell = row.insertCell(); cSell.className = 'right'; cSell.textContent = fmt(item.price);
+                const cActions = row.insertCell();
+                cActions.className = 'actions';
+
+                const btnReceive = document.createElement('button');
+                btnReceive.textContent = 'Receive'; btnReceive.className='small ghost';
+                btnReceive.onclick = () => receiveStock(item.id);
+
+                const btnEdit = document.createElement('button');
+                btnEdit.textContent = 'Edit'; btnEdit.className='small ghost';
+                btnEdit.onclick = () => editProduct(item.id);
+
+                const btnDel = document.createElement('button');
+                btnDel.textContent = 'Delete'; btnDel.className='small ghost danger';
+                btnDel.onclick = () => deleteProduct(item.id);
+
+                cActions.appendChild(btnReceive);
+                cActions.appendChild(btnEdit);
+                cActions.appendChild(btnDel);
+            });
+        }
+
+        function recordSale(){
+            if (!selectedProductId) { alert('Select product'); return; }
+            const quantity = Math.floor(Number($('quantity').value || 0));
+            const salePrice = money(Number($('salePrice').value || 0));
+            const payment = $('paymentMethod').value;
+
+            if (quantity <= 0) { alert('Invalid qty'); return; }
+            if (salePrice <= 0) { alert('Invalid price'); return; }
+
+            const product = inventory.find(p => p.id === selectedProductId);
+            if (!product) { alert('Not found'); return; }
+
+            if (salePrice < product.buyPrice) {
+                alert(`Price below cost (${fmt(product.buyPrice)})`);
+                return;
+            }
+
+            product.stock -= quantity;
+            const revenue = money(salePrice * quantity);
+            const cost = money(product.buyPrice * quantity);
+            const profit = money(revenue - cost);
+
+            dailySales[payment] = money((dailySales[payment] || 0) + revenue);
+            dailySales.total = money((dailySales.total || 0) + revenue);
+            dailySales.totalCost = money((dailySales.totalCost || 0) + cost);
+            dailySales.totalProfit = money((dailySales.totalProfit || 0) + profit);
+
+            transactions.unshift({ time: new Date().toISOString(), product: product.name, qty: quantity, salePrice, revenue, cost, profit, payment });
+
+            saveState();
+            renderInventory();
+            updateSalesDisplay();
+            renderTransactions();
+            renderProductDropdown();
+            $('quantity').value = '';
+            $('salePrice').value = '';
+            $('productSearch').value = '';
+            selectedProductId = null;
+        }
+
+        function updateSalesDisplay(){
+            $('cashTotal').textContent = fmt(dailySales.cash || 0);
+            $('mpesaTotal').textContent = fmt(dailySales.mpesa || 0);
+            $('totalSales').textContent = fmt(dailySales.total || 0);
+            $('totalCost').textContent = fmt(dailySales.totalCost || 0);
+            $('totalProfit').textContent = fmt(dailySales.totalProfit || 0);
+            const margin = dailySales.total > 0 ? ((dailySales.totalProfit / dailySales.total) * 100).toFixed(1) : 0;
+            $('marginPercent').textContent = margin + '%';
+        }
+
+        function addProduct(){
+            const name = $('newName').value.trim();
+            const stock = Math.max(0, Math.floor(Number($('newStock').value || 0)));
+            const buyPrice = money(Number($('newBuyPrice').value || 0));
+            const lastPrice = money(Number($('newLastPrice').value || 0));
+            const price = money(Number($('newPrice').value || 0));
+            if (!name) { alert('Enter name'); return; }
+
+            const existing = inventory.find(p => p.name.toLowerCase() === name.toLowerCase());
+            if (existing) {
+                existing.stock += stock;
+                if (buyPrice > 0) existing.buyPrice = buyPrice;
+                if (lastPrice > 0) existing.lastPrice = lastPrice;
+                if (price > 0) existing.price = price;
+                saveState();
+                renderInventory();
+                renderProductDropdown();
+                alert('Product updated');
+                return;
+            }
+
+            const nextId = inventory.reduce((m,i)=>Math.max(m,i.id),0)+1;
+            inventory.push({ id: nextId, name, stock, buyPrice, lastPrice, price });
+            saveState();
+            renderInventory();
+            renderProductDropdown();
+            $('newName').value='';
+            $('newStock').value='0';
+            $('newBuyPrice').value='0.00';
+            $('newLastPrice').value='0.00';
+            $('newPrice').value='0.00';
+            alert('Product added');
+        }
+
+        function editProduct(id){
+            const p = inventory.find(i=>i.id===id);
+            if(!p) return;
+            const name = prompt('Name:', p.name);
+            if (name === null) return;
+            const stock = prompt('Stock:', String(p.stock));
+            if (stock === null) return;
+            const buy = prompt('Buy price:', String(p.buyPrice));
+            if (buy === null) return;
+            const last = prompt('Last price:', String(p.lastPrice));
+            if (last === null) return;
+            const price = prompt('Sell price:', String(p.price));
+            if (price === null) return;
+
+            p.name = name.trim() || p.name;
+            const s = stock.trim();
+            p.stock = /^[+-]\d+$/.test(s) ? Math.max(-9999999, p.stock + Number(s)) : Math.floor(Number(s) || 0);
+            p.buyPrice = money(Number(buy) || 0);
+            p.lastPrice = money(Number(last) || 0);
+            p.price = money(Number(price) || 0);
+
+            saveState();
+            renderInventory();
+            renderProductDropdown();
+        }
+
+        function receiveStock(id){
+            const p = inventory.find(i=>i.id===id);
+            if(!p) return;
+            const qty = prompt(`Receive for "${p.name}":`, "0");
+            if (qty === null) return;
+            const add = Math.max(0, Math.floor(Number(qty) || 0));
+            if (add <= 0) { alert('Invalid'); return; }
+            p.stock += add;
+            saveState();
+            renderInventory();
+            renderProductDropdown();
+            alert(`Received ${add}. Stock: ${p.stock}`);
+        }
+
+        function deleteProduct(id){
+            const p = inventory.find(i=>i.id===id);
+            if(!p) return;
+            if (!confirm(`Delete "${p.name}"?`)) return;
+            inventory = inventory.filter(i=>i.id!==id);
+            saveState();
+            renderInventory();
+            renderProductDropdown();
+        }
+
+        function renderTransactions(){
+            const tbody = document.querySelector('#txTable tbody');
+            tbody.innerHTML = '';
+            transactions.forEach(tx => {
+                const row = tbody.insertRow();
+                row.insertCell().textContent = new Date(tx.time).toLocaleString();
+                row.insertCell().textContent = tx.product;
+                const cQty = row.insertCell(); cQty.className = 'right'; cQty.textContent = tx.qty;
+                const cPrice = row.insertCell(); cPrice.className = 'right'; cPrice.textContent = fmt(tx.salePrice || tx.revenue/tx.qty);
+                const cRev = row.insertCell(); cRev.className = 'right'; cRev.textContent = fmt(tx.revenue);
+                const cCost = row.insertCell(); cCost.className = 'right'; cCost.textContent = fmt(tx.cost);
+                const cProfit = row.insertCell(); cProfit.className = 'right profit'; cProfit.textContent = fmt(tx.profit);
+                row.insertCell().textContent = tx.payment;
+            });
+        }
+
+        function transactionsToCSV(){
+            const header = ['Time','Product','Qty','Price','Revenue','Cost','Profit','Payment'];
+            const rows = transactions.map(tx => [
+                tx.time, tx.product, tx.qty, (tx.salePrice || tx.revenue/tx.qty).toFixed(2), 
+                tx.revenue.toFixed(2), tx.cost.toFixed(2), tx.profit.toFixed(2), tx.payment
+            ]);
+            return [header, ...rows].map(r => r.map(c => `"${String(c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+        }
+
+        function exportCSV(){
+            try {
+                const csv = transactionsToCSV();
+                const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `pos_${new Date().toISOString().slice(0,10)}.csv`;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 100);
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        }
+
+        async function copyCSVToClipboard(){
+            try {
+                const csv = transactionsToCSV();
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(csv);
+                    alert('Copied!');
+                }
+            } catch(e){ alert('Error copying'); }
+        }
+
+        function parseCSV(text){
+            const lines = text.split(/\r\n|\n/).filter(l=>l.trim()!=='');
+            const rows = [];
+            for (const line of lines){
+                const row = [];
+                let cell = '', inQuotes = false;
+                for (let i=0;i<line.length;i++){
+                    const ch = line[i];
+                    if (ch === '"') {
+                        if (inQuotes && line[i+1] === '"') { cell += '"'; i++; }
+                        else inQuotes = !inQuotes;
+                    } else if (ch === ',' && !inQuotes) { row.push(cell); cell=''; }
+                    else cell += ch;
+                }
+                row.push(cell);
+                rows.push(row.map(c => c.trim()));
+            }
+            return rows;
+        }
+
+        function importInventoryCSVText(text){
+            const rows = parseCSV(text);
+            if (!rows.length) { alert('No data'); return; }
+            const data = rows.slice(1);
+            let nextId = inventory.reduce((m,i)=>Math.max(m,i.id),0)+1;
+
+            data.forEach((row) => {
+                const name = (row[0] || '').trim();
+                if (!name) return;
+                const stock = Math.max(0, Math.floor(Number(row[1]) || 0));
+                const buyPrice = money(Number(row[2]) || 0);
+                const lastPrice = money(Number(row[3]) || 0);
+                const price = money(Number(row[4]) || 0);
+
+                const existing = inventory.find(p => p.name.toLowerCase() === name.toLowerCase());
+                if (existing) {
+                    existing.stock += stock;
+                    if (buyPrice > 0) existing.buyPrice = buyPrice;
+                    if (lastPrice > 0) existing.lastPrice = lastPrice;
+                    if (price > 0) existing.price = price;
+                } else {
+                    inventory.push({ id: nextId++, name, stock, buyPrice, lastPrice, price });
+                }
+            });
+            saveState();
+            renderInventory();
+            renderProductDropdown();
+            alert('Imported!');
+        }
+
+        function downloadReceipt(){
+            let txt = `POS Receipt — ${new Date().toLocaleString()}\n\n`;
+            transactions.slice(0,10).forEach(tx => {
+                txt += `${tx.product} x${tx.qty} ${fmt(tx.revenue)}\n`;
+            });
+            txt += `\nTotal: ${fmt(dailySales.total || 0)}\nProfit: ${fmt(dailySales.totalProfit || 0)}\n`;
+            const blob = new Blob([txt], {type:'text/plain;charset=utf-8;'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `receipt_${new Date().toISOString().slice(0,10)}.txt`;
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetDay(){
+            if (!confirm('Reset day?')) return;
+            dailySales = {cash:0, mpesa:0, total:0, totalCost:0, totalProfit:0};
+            transactions = [];
+            saveState();
+            updateSalesDisplay();
+            renderTransactions();
+        }
+
+        // EVENT BINDINGS
+        $('loginBtn').addEventListener('click', handleLogin);
+        $('loginPassword').addEventListener('keydown', (e)=>{ if(e.key==='Enter') handleLogin(); });
+        $('toggleLoginPassword').addEventListener('click', (e) => { e.preventDefault(); togglePasswordVisibility('loginPassword'); });
+
+        $('registerBtn').addEventListener('click', showRegisterModal);
+        $('createAccountBtn').addEventListener('click', handleRegister);
+        $('backToLoginBtn').addEventListener('click', backToLogin);
+        $('toggleRegPassword').addEventListener('click', (e) => { e.preventDefault(); togglePasswordVisibility('regPassword'); });
+        $('toggleConfirmPassword').addEventListener('click', (e) => { e.preventDefault(); togglePasswordVisibility('regConfirmPassword'); });
+        $('regConfirmPassword').addEventListener('keydown', (e)=>{ if(e.key==='Enter') handleRegister(); });
+
+        $('logoutBtn').addEventListener('click', handleLogout);
+
+        $('productSearch').addEventListener('focus', () => {
+            renderProductDropdown();
+            $('productDropdown').classList.add('active');
+        });
+        $('productSearch').addEventListener('input', (e) => {
+            if (e.target.value.length > 0) filterProducts(e.target.value);
+            else { renderProductDropdown(); $('productDropdown').classList.add('active'); }
+        });
+        document.addEventListener('click', (e) => {
+            if (!e.target.matches('#productSearch') && !e.target.closest('.dropdown-list')) {
+                $('productDropdown').classList.remove('active');
+            }
+        });
+
+        $('recordBtn').addEventListener('click', recordSale);
+        $('addProduct').addEventListener('click', addProduct);
+        $('exportCsv').addEventListener('click', exportCSV);
+        $('copyCsv').addEventListener('click', copyCSVToClipboard);
+        $('importInventory').addEventListener('click', () => $('importInventoryFile').click());
+        $('importInventoryFile').addEventListener('change', (e) => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const reader = new FileReader();
+            reader.onload = () => { importInventoryCSVText(String(reader.result || '')); $('importInventoryFile').value = ''; };
+            reader.readAsText(f, 'utf-8');
+        });
+        $('downloadReceipt').addEventListener('click', downloadReceipt);
+        $('resetDay').addEventListener('click', resetDay);
+        $('clearForm').addEventListener('click', () => { $('quantity').value=''; $('salePrice').value=''; $('productSearch').value=''; selectedProductId=null; });
+        $('quantity').addEventListener('keydown', (e)=>{ if(e.key==='Enter') recordSale(); });
+
+        window.addEventListener('load', () => {
+            if (currentUser) {
+                $('mainContent').style.display = 'block';
+                $('passwordModal').classList.remove('active');
+                $('currentUser').textContent = `👤 ${currentUser}`;
+                initialize();
+            } else {
+                $('loginEmail').focus();
+            }
+        });
+    </script>
+</body>
+</html>
